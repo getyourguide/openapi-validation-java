@@ -10,10 +10,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.getyourguide.openapi.validation.api.model.OpenApiViolation;
+import java.io.IOException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.server.ResponseStatusException;
 
 class OpenApiValidationInterceptorTest extends BaseFilterTest {
@@ -62,6 +65,20 @@ class OpenApiValidationInterceptorTest extends BaseFilterTest {
         httpInterceptor.preHandle(mockData.request(), mockData.response(), new Object());
         httpInterceptor.postHandle(mockData.request(), mockData.response(), new Object(), null);
         httpInterceptor.afterCompletion(mockData.request(), mockData.response(), new Object(), null);
+
+        verifyRequestValidatedAsync(mockData);
+        verifyNoResponseValidation();
+    }
+
+    @Test
+    public void testDoesNotValidateATruncatedResponseBodyWhenCacheLimitIsExceeded() throws IOException {
+        var mockData = mockSetup(MockConfiguration.builder().build());
+        var cachingResponse = new BoundedContentCachingResponseWrapper(new MockHttpServletResponse(), 4);
+        cachingResponse.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        cachingResponse.getOutputStream().write(new byte[5]);
+        when(contentCachingWrapperFactory.getCachingResponse(mockData.response())).thenReturn(cachingResponse);
+
+        httpInterceptor.postHandle(mockData.request(), mockData.response(), new Object(), null);
 
         verifyRequestValidatedAsync(mockData);
         verifyNoResponseValidation();

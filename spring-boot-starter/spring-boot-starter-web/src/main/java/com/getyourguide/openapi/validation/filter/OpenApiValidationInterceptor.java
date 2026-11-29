@@ -108,6 +108,11 @@ public class OpenApiValidationInterceptor implements AsyncHandlerInterceptor {
         var responseMetaData = metaDataFactory.buildResponseMetaData(response, exception);
         var responseToUse = contentCachingWrapperFactory.getCachingResponse(response);
         if (responseToUse != null) {
+            if (responseToUse instanceof BoundedContentCachingResponseWrapper boundedResponse
+                && boundedResponse.isContentOverflowed()) {
+                log.debug("Skipping validation because the response body exceeded the cache limit");
+                return;
+            }
             var violations = validateResponse(
                 request,
                 responseToUse,

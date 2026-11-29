@@ -1,5 +1,6 @@
 package com.getyourguide.openapi.validation.factory;
 
+import com.getyourguide.openapi.validation.filter.BoundedContentCachingResponseWrapper;
 import com.getyourguide.openapi.validation.filter.MultiReadContentCachingRequestWrapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -8,6 +9,8 @@ import org.springframework.web.util.ContentCachingResponseWrapper;
 import org.springframework.web.util.WebUtils;
 
 public class ContentCachingWrapperFactory {
+    public static final int DEFAULT_RESPONSE_CACHE_LIMIT_BYTES = 100 * 1024 * 1024;
+
     public MultiReadContentCachingRequestWrapper buildContentCachingRequestWrapper(HttpServletRequest request) {
         if (request instanceof MultiReadContentCachingRequestWrapper) {
             return (MultiReadContentCachingRequestWrapper) request;
@@ -22,7 +25,7 @@ public class ContentCachingWrapperFactory {
             return cachingResponse;
         }
 
-        return new ContentCachingResponseWrapper(response);
+        return new BoundedContentCachingResponseWrapper(response, DEFAULT_RESPONSE_CACHE_LIMIT_BYTES);
     }
 
     @Nullable
