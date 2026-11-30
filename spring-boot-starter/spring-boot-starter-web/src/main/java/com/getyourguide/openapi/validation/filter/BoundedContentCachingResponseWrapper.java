@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.io.UncheckedIOException;
+import java.io.Writer;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import org.springframework.http.HttpHeaders;
@@ -24,6 +25,7 @@ public class BoundedContentCachingResponseWrapper extends ContentCachingResponse
 
     private ServletOutputStream outputStream;
     private PrintWriter writer;
+    private ResettableWriter writerDelegate;
     private boolean contentOverflowed;
     private boolean bodyCopied;
 
@@ -39,10 +41,16 @@ public class BoundedContentCachingResponseWrapper extends ContentCachingResponse
         return contentOverflowed;
     }
 
+    public void flushContent() {
+        flushWriter();
+    }
+
     @Override
     public ServletOutputStream getOutputStream() {
         if (writer != null) {
-            throw new IllegalStateException("getWriter() has already been called for this response");
+            throw new IllegalStateException(
+                "This response is already being written as text. Continue using getWriter() instead of getOutputStream()."
+            );
         }
         if (outputStream == null) {
             outputStream = new ResponseServletOutputStream();
@@ -52,14 +60,19 @@ public class BoundedContentCachingResponseWrapper extends ContentCachingResponse
 
     @Override
     public PrintWriter getWriter() {
+        if (writer != null) {
+            return writer;
+        }
         if (outputStream != null) {
-            throw new IllegalStateException("getOutputStream() has already been called for this response");
+            throw new IllegalStateException(
+                "This response is already being written as bytes. Continue using getOutputStream() instead of getWriter()."
+            );
         }
-        if (writer == null) {
-            var encoding = getCharacterEncoding();
-            var charset = encoding != null ? Charset.forName(encoding) : StandardCharsets.ISO_8859_1;
-            writer = new PrintWriter(new OutputStreamWriter(getOutputStream(), charset));
-        }
+        var encoding = getCharacterEncoding();
+        var charset = encoding != null ? Charset.forName(encoding) : StandardCharsets.ISO_8859_1;
+        outputStream = getOutputStream();
+        writerDelegate = new ResettableWriter(outputStream, charset);
+        writer = new PrintWriter(writerDelegate);
         return writer;
     }
 
@@ -134,6 +147,9 @@ public class BoundedContentCachingResponseWrapper extends ContentCachingResponse
     }
 
     private void clearContent() {
+        if (writerDelegate != null) {
+            writerDelegate.reset();
+        }
         content.reset();
         contentOverflowed = false;
         bodyCopied = false;
@@ -198,6 +214,37 @@ public class BoundedContentCachingResponseWrapper extends ContentCachingResponse
         @Override
         public void write(byte[] bytes, int offset, int length) throws IOException {
             BoundedContentCachingResponseWrapper.this.write(bytes, offset, length);
+        }
+    }
+
+    private static class ResettableWriter extends Writer {
+        private final ServletOutputStream outputStream;
+        private final Charset charset;
+        private OutputStreamWriter delegate;
+
+        private ResettableWriter(ServletOutputStream outputStream, Charset charset) {
+            this.outputStream = outputStream;
+            this.charset = charset;
+            this.delegate = new OutputStreamWriter(outputStream, charset);
+        }
+
+        @Override
+        public void write(char[] characters, int offset, int length) throws IOException {
+            delegate.write(characters, offset, length);
+        }
+
+        @Override
+        public void flush() throws IOException {
+            delegate.flush();
+        }
+
+        @Override
+        public void close() throws IOException {
+            delegate.close();
+        }
+
+        private void reset() {
+            delegate = new OutputStreamWriter(outputStream, charset);
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.getyourguide.openapi.validation.factory;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import com.getyourguide.openapi.validation.filter.BoundedContentCachingResponseWrapper;
 import java.io.IOException;
@@ -35,6 +36,59 @@ class ContentCachingWrapperFactoryTest {
         cachingResponse.copyBodyToResponse();
 
         assertThat(response.getContentAsByteArray()).isEqualTo(body);
+    }
+
+    @Test
+    void returnsTheSameWriterWhenGetWriterIsCalledMoreThanOnce() throws IOException {
+        var response = new MockHttpServletResponse();
+        var cachingResponse = factory.buildContentCachingResponseWrapper(response);
+
+        var writer = cachingResponse.getWriter();
+        writer.write("GetYourGuide");
+
+        assertThat(cachingResponse.getWriter()).isSameAs(writer);
+    }
+
+    @Test
+    void explainsWhyTheOutputStreamCannotBeUsedAfterTheWriter() throws IOException {
+        var response = new MockHttpServletResponse();
+        var cachingResponse = factory.buildContentCachingResponseWrapper(response);
+
+        cachingResponse.getWriter();
+
+        assertThatIllegalStateException()
+            .isThrownBy(cachingResponse::getOutputStream)
+            .withMessage(
+                "This response is already being written as text. Continue using getWriter() instead of getOutputStream()."
+            );
+    }
+
+    @Test
+    void explainsWhyTheWriterCannotBeUsedAfterTheOutputStream() throws IOException {
+        var response = new MockHttpServletResponse();
+        var cachingResponse = factory.buildContentCachingResponseWrapper(response);
+
+        cachingResponse.getOutputStream();
+
+        assertThatIllegalStateException()
+            .isThrownBy(cachingResponse::getWriter)
+            .withMessage(
+                "This response is already being written as bytes. Continue using getOutputStream() instead of getWriter()."
+            );
+    }
+
+    @Test
+    void discardsUnflushedWriterContentWhenTheBufferIsReset() throws IOException {
+        var response = new MockHttpServletResponse();
+        var cachingResponse = factory.buildContentCachingResponseWrapper(response);
+        var writer = cachingResponse.getWriter();
+
+        writer.write("old");
+        cachingResponse.resetBuffer();
+        writer.write("new");
+        cachingResponse.copyBodyToResponse();
+
+        assertThat(response.getContentAsString()).isEqualTo("new");
     }
 
     @Test

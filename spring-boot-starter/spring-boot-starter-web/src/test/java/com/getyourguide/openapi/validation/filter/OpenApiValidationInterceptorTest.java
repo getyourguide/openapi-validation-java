@@ -85,6 +85,20 @@ class OpenApiValidationInterceptorTest extends BaseFilterTest {
     }
 
     @Test
+    public void testDoesNotValidateWhenWriterContentExceedsTheCacheLimit() throws IOException {
+        var mockData = mockSetup(MockConfiguration.builder().build());
+        var cachingResponse = new BoundedContentCachingResponseWrapper(new MockHttpServletResponse(), 4);
+        cachingResponse.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        cachingResponse.getWriter().write("12345");
+        when(contentCachingWrapperFactory.getCachingResponse(mockData.response())).thenReturn(cachingResponse);
+
+        httpInterceptor.postHandle(mockData.request(), mockData.response(), new Object(), null);
+
+        verifyRequestValidatedAsync(mockData);
+        verifyNoResponseValidation();
+    }
+
+    @Test
     public void testShouldFailOnRequestViolationWithoutViolation() {
         var mockData = mockSetup(MockConfiguration.builder().shouldFailOnRequestViolation(true).build());
 
