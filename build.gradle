@@ -58,10 +58,11 @@ subprojects {
                         'GHSA-mvh2-crg5-v77c / GHSA-8c42-7qj2-3j46: multiple Netty vulnerabilities, including SPDY zlib header block continues decoded expansion ' +
                         'after maxHeaderSize truncation and CORS Vary Header Overwrite cache poisoning, fixed in 4.2.17.Final')
             }
-            if (requested.group == 'org.springframework' && requested.name == 'spring-core'
-                    && requested.version != null && requested.version < '7.0.8') {
-                useVersion('7.0.8')
-                because('GHSA-659m-px2c-25wj: Denial of Service in spring-core via AntPathMatcher, fixed in 7.0.8')
+            if (requested.group == 'org.springframework' && requested.name in ['spring-core', 'spring-web']
+                    && requested.version != null && requested.version < '7.0.9') {
+                useVersion('7.0.9')
+                because('GHSA-659m-px2c-25wj: Denial of Service in spring-core via AntPathMatcher, fixed in 7.0.8; ' +
+                        'GHSA-549f-4rpc-3rw9: XSS in spring-web via EscapedErrors, fixed in 7.0.9')
             }
             if (requested.group == 'org.apache.logging.log4j'
                     && requested.version != null && requested.version < '2.25.5') {
