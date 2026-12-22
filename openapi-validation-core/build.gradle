@@ -13,6 +13,9 @@ dependencies {
         implementation('org.mozilla:rhino:1.9.0') {
             because 'CVE-2025-66453: Rhino before 1.9.0 has high CPU usage and potential DoS when passing specific numbers to toFixed() function. See https://github.com/mozilla/rhino/security/advisories/GHSA-3w8q-xq97-5j7x'
         }
+        implementation('com.google.guava:guava:33.7.2-jre') {
+            because 'CVE-2026-102554: Guava before 33.7.2 allocates uncontrolled memory when deserializing CompactHashMap/CompactHashSet/MapMakerInternalMap. See https://github.com/getyourguide/openapi-validation-java/security/dependabot/158'
+        }
         implementation('tools.jackson.core:jackson-core') {
             version {
                 strictly '[3.1.4,)'
